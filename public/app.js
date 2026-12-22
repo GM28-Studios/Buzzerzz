@@ -51,7 +51,7 @@ async function poll(current) {
     if (session === current) apply(data);
   } catch (error) {
     if (session !== current) return;
-    if (error.status === 404) return returnToSetup("The room ended.");
+    if (error.status === 404 || error.status === 403) return returnToSetup("The room ended.");
     byId("connection").textContent = "Connection interrupted. Reconnecting…";
   }
   if (session === current) setTimeout(() => poll(current), 250);
@@ -80,6 +80,7 @@ async function action(type, extra = {}) {
 function returnToSetup(message) {
   session = null;
   state = null;
+  selectedId=""; previousRound=-1; byId("category").replaceChildren();
   cachedRoom = null;
   isHost = false;
   try { sessionStorage.removeItem("oith_session"); } catch {}
@@ -100,7 +101,7 @@ function returnToSetup(message) {
 
 const perks = [
   ["floorTime", "Floor Time", "Add five seconds to your current answer."],
-  ["secondChance", "Second Chance", "Arm before grading. If the host marks your answer wrong, you get five seconds to try again."],
+  ["secondChance", "Second Chance", "Arm before grading. If the host marks your answer wrong or time expires, you get five seconds to try again."],
   ["fastTrack", "Fast Track", "While waiting behind another team or player, move to the front of the waiting queue."]
 ];
 const dropPanel = document.createElement("details");
@@ -136,7 +137,56 @@ perkNotice.setAttribute("role", "status");
 perkNotice.hidden = true;
 byId("status").after(perkNotice);
 
+let selectedId="", previousRound=-1, previousPhase="";
+function updateQuestions() {
+  if(!isHost || !state.questions) return;
+  const bank=state.questions, used=new Set(state.usedQuestions);
+  const active=state.phase!=="closed";
+  const categories=[...new Set(bank.map(q=>q.category))];
+  const cat=byId("category"), select=byId("questionSelect");
+  if(!cat.options.length) cat.replaceChildren(...categories.map(c=>new Option(c,c)));
+  let chosen=bank.find(q=>q.id===selectedId);
+  if(active && state.question) chosen=bank.find(q=>q.id===state.question.id);
+  else if(!chosen || used.has(chosen.id)) chosen=bank.find(q=>q.category===cat.value&&!used.has(q.id))||bank.find(q=>!used.has(q.id));
+  if(chosen && cat.value!==chosen.category) cat.value=chosen.category;
+  const choices=bank.filter(q=>q.category===cat.value && (!used.has(q.id)||(active&&q.id===state.question?.id)));
+  const signature=choices.map(q=>q.id).join(",");
+  if(select.dataset.signature!==signature) {
+    select.replaceChildren(...choices.map(q=>new Option(q.points+" pts · "+q.prompt,q.id)));
+    select.dataset.signature=signature;
+  }
+  const nextId=chosen?.id||"";
+  if(nextId!==selectedId || state.round!==previousRound) byId("questionAnswer").hidden=true;
+  selectedId=nextId; select.value=nextId;
+  byId("questionPrompt").textContent=chosen?.prompt||"All questions completed.";
+  byId("questionAnswer").textContent=chosen?.answer||"";
+  byId("questionValue").textContent=chosen?chosen.category+" · "+chosen.points+" points":"No unused questions remain.";
+  cat.disabled=select.disabled=active||Boolean(state.winner);
+  byId("revealAnswer").disabled=!chosen;
+  byId("revealAnswer").textContent=byId("questionAnswer").hidden?"Reveal answer":"Hide answer";
+  previousRound=state.round; previousPhase=state.phase;
+}
+byId("category").onchange=()=>{ selectedId=""; updateQuestions(); };
+byId("questionSelect").onchange=()=>{ selectedId=byId("questionSelect").value; byId("questionAnswer").hidden=true; updateQuestions(); };
+byId("revealAnswer").onclick=()=>{ const a=byId("questionAnswer");a.hidden=!a.hidden;byId("revealAnswer").textContent=a.hidden?"Reveal answer":"Hide answer"; };
+function renderScores() {
+  const items=(state.scores||[]).map(s=>{
+    const card=document.createElement("div");card.className="scorecard";
+    const label=document.createElement("span");label.textContent=s.name;
+    const score=document.createElement("strong");score.textContent=s.score.toLocaleString()+" pts";
+    const bar=document.createElement("progress");bar.max=state.target||1500;bar.value=s.score;bar.setAttribute("aria-label",s.name+" progress");
+    const info=document.createElement("small");info.textContent=(state.mode==="teams"?s.count+"/4 players":"")+(s.hasDrop?" · Perk ready":"");
+    card.append(label,score,bar,info);return card;
+  });
+  byId("scoreboard").replaceChildren(...items);
+  byId("winner").hidden=!state.winner;
+  byId("winner").textContent=state.winner?state.winner.name+" wins with "+state.winner.score+" points!":"";
+  byId("restart").hidden=!state.winner;
+  byId("roundInfo").textContent=state.question ? state.question.category+" · "+state.question.points+" points":"Waiting for the first question";
+}
 function render() {
+  renderScores();
+  updateQuestions();
   byId("setup").hidden = true;
   byId("game").hidden = false;
   byId("hostControls").hidden = !isHost;
@@ -162,9 +212,9 @@ function render() {
   const acceptingBuzzes = ["open", "answer"].includes(state.phase);
   byId("open").textContent = acceptingBuzzes ? "Close buzzers" : "Open buzzers";
   byId("open").setAttribute("aria-pressed", String(acceptingBuzzes));
-  byId("open").disabled = !acceptingBuzzes && state.phase !== "closed";
+  byId("open").disabled = Boolean(state.winner) || (!acceptingBuzzes && (!selectedId || state.phase !== "closed"));
   byId("correct").disabled = byId("wrong").disabled = state.phase !== "answer";
-  byId("buzz").disabled = !me || !["open", "answer"].includes(state.phase) ||
+  byId("buzz").disabled = Boolean(state.winner) || !me || !["open", "answer"].includes(state.phase) ||
     state.queue.some(entry => entry.team === me.team);
   byId("queue").replaceChildren(...state.queue.map(entry => {
     const item = document.createElement("li");
@@ -206,7 +256,7 @@ async function findRoom() {
   if (version !== lookupVersion || session) return room;
   const team = byId("team");
   const selected = team.value;
-  team.replaceChildren(...(room?.teams || []).map((entry, index) => new Option(entry.name, index)));
+  team.replaceChildren(...(room?.teams || []).map((entry, index) => new Option(entry.name + " (" + (entry.count || 0) + "/4)", index)));
   if (selected && room?.teams[Number(selected)]) team.value = selected;
   const chooseTeam = Boolean(room && room.mode === "teams");
   byId("teamField").hidden = !chooseTeam;
@@ -215,7 +265,7 @@ async function findRoom() {
   return room;
 }
 
-const teamNames = Array(6).fill("");
+const teamNames = ["Legislative","Executive","Judicial","","",""];
 function showTeamNames() {
   const fields = teamNames.slice(0, Number(byId("teamCount").value)).map((name, index) => {
     const label = document.createElement("label");
@@ -286,13 +336,14 @@ byId("join").onsubmit = async event => {
     const team = Number(byId("team").value);
     connect(await api("rooms/" + room.code + "/join", {name, team}), false);
   } catch (error) {
-    byId("error").textContent = error.message;
+    cachedRoom=null; await findRoom(); byId("error").textContent = error.message;
   } finally {
     busy = false;
   }
 };
 
-byId("open").onclick = () => action(state.phase === "closed" ? "open" : "close");
+byId("open").onclick = () => state.phase === "closed" ? action("open",{questionId:byId("questionSelect").value}) : action("close");
+byId("restart").onclick = () => { if(confirm("Start a new game with the same players?")) action("restart"); };
 byId("roomCodeButton").onclick = () => {
   byId("largeCode").textContent = state.code;
   byId("codeDialog").showModal();
