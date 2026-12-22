@@ -98,6 +98,16 @@ function returnToSetup(message) {
   byId(roomCode ? "code" : "mode").focus();
 }
 
+const floorTimeButton = document.createElement("button");
+floorTimeButton.type = "button";
+floorTimeButton.textContent = "✦ Floor Time · +5 seconds";
+floorTimeButton.hidden = true;
+floorTimeButton.onclick = () => action("floorTime");
+const dropActions = document.createElement("div");
+dropActions.className = "actions";
+dropActions.append(floorTimeButton);
+byId("buzz").after(dropActions);
+
 function render() {
   byId("setup").hidden = true;
   byId("game").hidden = false;
@@ -114,7 +124,14 @@ function render() {
     closed: state.result || "Buzzers closed", open: "Buzzers open",
     answer: state.active ? state.active.name + " is answering" : ""
   };
-  byId("status").textContent = messages[state.phase];
+  const extended = state.active && state.floorTimeUsed === state.active.attempt;
+  byId("status").textContent = messages[state.phase] + (extended ? " · Floor Time used (+5s)" : "");
+  dropActions.hidden = isHost || !state.floorTime;
+  floorTimeButton.hidden = dropActions.hidden;
+  floorTimeButton.disabled = !state.canUseFloorTime;
+  floorTimeButton.textContent = state.canUseFloorTime
+    ? "✦ Use Floor Time · +5 seconds"
+    : "✦ Floor Time ready for your next answer";
   const acceptingBuzzes = ["open", "answer"].includes(state.phase);
   byId("open").textContent = acceptingBuzzes ? "Close buzzers" : "Open buzzers";
   byId("open").setAttribute("aria-pressed", String(acceptingBuzzes));
