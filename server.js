@@ -47,8 +47,11 @@ function state(room, token) {
   const {code, mode, seconds, teams, phase, round, deadline, result, version} = room;
   const queue = room.queue.map(({name, team, attempt, used}) => ({name, team, attempt, used}));
   const active = room.active ? {name: room.active.name, attempt: room.active.attempt} : null;
+  const me = room.players.get(token);
+  const floorTime = Boolean(me && room.floorTime.has(me.team));
+  const canUseFloorTime = floorTime && room.active?.team === me.team;
   return {now: Date.now(), state: {code, mode, seconds, teams, phase, round, deadline, result, version,
-    queue, active, answer: active?.attempt, me: room.players.get(token)}};
+    queue, active, answer: active?.attempt, me, floorTime, canUseFloorTime, floorTimeUsed: room.floorTimeUsed}};
 }
 
 async function readBody(req) {
@@ -93,6 +96,7 @@ function action(res, room, token, body) {
   } else if (type === "open" && round === room.round && room.phase === "closed") {
     room.round++;
     room.result = "";
+    room.floorTimeUsed = null;
     room.queue = [];
     room.phase = "open";
     room.version++;
@@ -101,9 +105,18 @@ function action(res, room, token, body) {
   } else if ((type === "correct" || type === "wrong") && round === room.round && room.active?.attempt === answer && room.active) {
     if (type === "wrong") startNext(room);
     else {
-      room.result = room.active.name + " answered correctly.";
+      const team = room.active.team;
+      const earned = !room.floorTime.has(team);
+      room.floorTime.add(team);
+      room.result = room.active.name + (earned ? " answered correctly and earned a Floor Time drop!" : " answered correctly.");
       close(room);
     }
+  } else if (type === "floorTime" && player && round === room.round && room.active &&
+      room.active.attempt === answer && room.active.team === player.team && room.floorTime.has(player.team)) {
+    room.floorTime.delete(player.team);
+    room.deadline += 5000;
+    room.floorTimeUsed = room.active.attempt;
+    room.version++;
   } else if (type === "buzz" && player && round === room.round && room.phase !== "closed" &&
       !room.queue.some(entry => entry.team === player.team)) {
     room.queue.push({...player, token, attempt: room.nextAttempt++, used: false});
@@ -134,7 +147,7 @@ const server = http.createServer(async (req, res) => {
       } while (rooms.has(code));
       const host = randomBytes(24).toString("hex");
       const room = {...config, code, host, players: new Map(), nextIndividual: 0, nextAttempt: 1,
-        round: 0, version: 0, phase: "closed", queue: [], active: null, deadline: 0, result: "", lastSeen: Date.now()};
+        floorTime: new Set(), floorTimeUsed: null, round: 0, version: 0, phase: "closed", queue: [], active: null, deadline: 0, result: "", lastSeen: Date.now()};
       rooms.set(code, room);
       return send(res, 201, {...state(room, host), token: host});
     }
