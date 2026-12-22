@@ -98,15 +98,43 @@ function returnToSetup(message) {
   byId(roomCode ? "code" : "mode").focus();
 }
 
-const floorTimeButton = document.createElement("button");
-floorTimeButton.type = "button";
-floorTimeButton.textContent = "✦ Floor Time · +5 seconds";
-floorTimeButton.hidden = true;
-floorTimeButton.onclick = () => action("floorTime");
+const perks = [
+  ["floorTime", "Floor Time", "Add five seconds to your current answer."],
+  ["secondChance", "Second Chance", "Arm before grading. If the host marks your answer wrong, you get five seconds to try again."],
+  ["fastTrack", "Fast Track", "While waiting behind another team or player, move to the front of the waiting queue."]
+];
+const dropPanel = document.createElement("details");
+dropPanel.open = true;
+dropPanel.hidden = true;
+const dropSummary = document.createElement("summary");
+dropSummary.textContent = "✦ Perk drop · 1 available";
+const dropHelp = document.createElement("p");
+dropHelp.className = "muted";
+dropHelp.textContent = "Pick one perk when it becomes available.";
 const dropActions = document.createElement("div");
 dropActions.className = "actions";
-dropActions.append(floorTimeButton);
-byId("buzz").after(dropActions);
+const perkButtons = perks.map(([id, name, description]) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = name;
+  button.title = description;
+  button.onclick = () => action(id);
+  dropActions.append(button);
+  return [id, button];
+});
+const dropGuide = document.createElement("ul");
+for (const [, name, description] of perks) {
+  const item = document.createElement("li");
+  item.textContent = name + " — " + description;
+  dropGuide.append(item);
+}
+dropPanel.append(dropSummary, dropHelp, dropActions, dropGuide);
+byId("buzz").after(dropPanel);
+const perkNotice = document.createElement("p");
+perkNotice.className = "muted";
+perkNotice.setAttribute("role", "status");
+perkNotice.hidden = true;
+byId("status").after(perkNotice);
 
 function render() {
   byId("setup").hidden = true;
@@ -124,14 +152,13 @@ function render() {
     closed: state.result || "Buzzers closed", open: "Buzzers open",
     answer: state.active ? state.active.name + " is answering" : ""
   };
-  const extended = state.active && state.floorTimeUsed === state.active.attempt;
-  byId("status").textContent = messages[state.phase] + (extended ? " · Floor Time used (+5s)" : "");
-  dropActions.hidden = isHost || !state.floorTime;
-  floorTimeButton.hidden = dropActions.hidden;
-  floorTimeButton.disabled = !state.canUseFloorTime;
-  floorTimeButton.textContent = state.canUseFloorTime
-    ? "✦ Use Floor Time · +5 seconds"
-    : "✦ Floor Time ready for your next answer";
+  byId("status").textContent = messages[state.phase];
+  dropPanel.hidden = isHost || !state.hasDrop;
+  const available = state.perkOptions || [];
+  for (const [id, button] of perkButtons) button.disabled = !available.includes(id);
+  const notice = state.perkNotice || "";
+  if (perkNotice.textContent !== notice) perkNotice.textContent = notice;
+  perkNotice.hidden = !notice;
   const acceptingBuzzes = ["open", "answer"].includes(state.phase);
   byId("open").textContent = acceptingBuzzes ? "Close buzzers" : "Open buzzers";
   byId("open").setAttribute("aria-pressed", String(acceptingBuzzes));
