@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order in the House | Online Buzzer</title>
+<script>
+  const destination = new URL("https://buzzerzz.onrender.com/");
+  const room = new URLSearchParams(location.search).get("room");
+  if (room && /^[A-Z0-9]{4}$/i.test(room)) destination.searchParams.set("room", room.toUpperCase());
+  location.replace(destination.href);
+</script>
+</head>
+<body>
+<h1>Order in the House</h1>
+<p><a href="https://buzzerzz.onrender.com/">Open the online buzzer</a></p>
+</body>
+</html>
