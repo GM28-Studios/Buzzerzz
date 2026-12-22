@@ -170,11 +170,24 @@ dialog::backdrop { background: #303642b8; backdrop-filter: grayscale(1); }
 #game #status { font-size: 1.15rem; }
 .muted { color: var(--muted); }
 .error { color: #a21a43; }
+#scoreboard { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:10px; margin:14px 0; }
+.scorecard { border:2px solid #d5dce8; border-top:5px solid #446bc9; border-radius:10px; background:#f7f9ff; padding:12px; }
+.scorecard:nth-child(3n+2) { border-top-color:#b88629; background:#fff8e8; }
+.scorecard:nth-child(3n+3) { border-top-color:#008465; background:#edf9f3; }
+.scorecard strong { display:block; font-size:1.5rem; }
+.scorecard progress { width:100%; accent-color:#264aab; }
+#winner { background:#fff2c7; border:2px solid #d4a541; border-radius:12px; padding:16px; font-size:1.4rem; text-align:center; font-weight:900; }
+#questionPanel { margin:12px 0; background:#f4f7ff; padding:14px; border:1px solid #d5dce8; border-radius:10px; }
+#questionPanel h3 { margin:0 0 10px; }
+#questionPrompt { font-size:1.2rem; font-weight:750; margin:12px 0; }
+#questionAnswer { background:#e7f4eb; padding:12px; border-left:4px solid #007d60; }
+#roundInfo { font-weight:750; color:#264aab; }
+#restart { background:#007d60; box-shadow:0 3px 0 #005743; }
 [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<header><span class="civic-emblem" aria-hidden="true"><span class="gavel"></span></span><h1>Order in the House</h1><p>Classroom game-show buzzer</p></header>
+<header><span class="civic-emblem" aria-hidden="true"><span class="gavel"></span></span><h1>Order in the House</h1><p>The lawmaking game show</p></header>
 <main>
 <div id="setup" class="grid">
 <section id="hostSetup"><h2>Host a game</h2>
@@ -184,7 +197,7 @@ dialog::backdrop { background: #303642b8; backdrop-filter: grayscale(1); }
 <label id="countField">Number of teams<select id="teamCount"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label>Seconds to answer<input id="seconds" type="number" min="5" max="120" value="15" required></label>
 </div>
-<details id="customNames"><summary>Customize team names</summary><div id="teamNames"></div></details>
+<p class="muted">Four players per team · First to 1,500 points wins.</p><details id="customNames"><summary>Customize team names</summary><div id="teamNames"></div></details>
 <button id="hostSubmit">Host</button><p id="hostError" class="error" role="status"></p>
 </form></section>
 <section><h2>Join as a player</h2>
@@ -195,9 +208,19 @@ dialog::backdrop { background: #303642b8; backdrop-filter: grayscale(1); }
 </div>
 <div id="game" hidden>
 <section><div id="roomBar"><h2 id="room"></h2><button id="roomCodeButton" hidden></button><button id="exit"></button></div><p id="identity" class="muted"></p><p id="connection" class="error" role="status"></p><p id="status" class="status" role="status"></p>
+<div id="winner" role="status" hidden></div>
+<p id="roundInfo" class="muted"></p>
+<h3>Scoreboard · First to 1,500</h3><div id="scoreboard"></div>
 <div id="hostControls" hidden>
 <details id="roomSettings"><summary>Room settings</summary><p class="muted">Change setup before the first question.</p></details>
-<div class="actions"><button id="open" aria-pressed="false">Open buzzers</button><button id="correct">Correct</button><button id="wrong">Wrong / next team</button><button id="playerWindow">Open player tab</button></div>
+<div id="questionPanel"><h3>Lawmaking questions</h3>
+<label>Category<select id="category"></select></label>
+<label>Question<select id="questionSelect"></select></label>
+<p id="questionPrompt"></p><p id="questionValue" class="muted"></p>
+<div class="actions"><button id="revealAnswer" type="button">Reveal answer</button></div>
+<p id="questionAnswer" hidden></p>
+</div>
+<div class="actions"><button id="open" aria-pressed="false">Open buzzers</button><button id="correct">Correct</button><button id="wrong">Wrong / next team</button><button id="playerWindow">Open player tab</button><button id="restart" hidden>Play again</button></div>
 </div>
 <p id="timer" class="clock"></p>
 <button id="buzz" class="red big" hidden>Buzz in</button>
@@ -205,9 +228,16 @@ dialog::backdrop { background: #303642b8; backdrop-filter: grayscale(1); }
 </section>
 
 </div>
-<details><summary>How to play</summary>
-<p>The host reads a lawmaking question aloud, then opens the buzzers. First buzz gets the timer. Other teams can queue while the answer is being given. A wrong answer or timeout passes the question to the next team. Each team or individual player gets one attempt per question.</p>
-
+<details><summary>Rules &amp; directions</summary>
+<ol>
+<li>Host a game. The default is three teams (Legislative, Executive, Judicial), four players each, and a 15-second answer timer. The host may adjust the room settings before play.</li>
+<li>Players open the same website on their own devices, enter the room code and choose their team. The host reads a lawmaking question aloud and opens buzzers.</li>
+<li>The first team to buzz gets its answer timer. Other teams may buzz to join the waiting queue. If the answer is wrong or time expires, the next eligible team gets its turn. Each team gets one attempt per question unless it activates Second Chance.</li>
+<li>A correct answer earns the displayed 100, 200 or 300 points and ends that question. Correct answers also earn a perk drop if the team does not already have one.</li>
+<li>Each team can hold up to one drop. Spend it on Floor Time (five extra seconds for the active team), Second Chance (five seconds for a retry if the answer is wrong or time expires), or Fast Track (move your waiting team to the front of the queue). Perks do not interrupt another team's current answer.</li>
+<li>First to reach or exceed 1,500 points wins automatically. No board or dice are needed.</li>
+</ol>
+<p class="muted">Five categories: How bills are introduced; Paths through Congress; How bills end; Committees and chamber leaders; Parts of a bill.</p><p>Research: <a href="https://www.house.gov/the-house-explained/the-legislative-process" target="_blank" rel="noopener">U.S. House legislative process</a> · <a href="https://www.senate.gov/legislative/senate-in-session.htm" target="_blank" rel="noopener">U.S. Senate floor procedure</a> · <a href="https://www.archives.gov/founding-docs/constitution-transcript" target="_blank" rel="noopener">U.S. Constitution</a> · <a href="https://legcounsel.house.gov/holc-guide-legislative-drafting" target="_blank" rel="noopener">Legislative drafting guide</a></p>
 </details>
 </main>
 <dialog id="codeDialog" aria-labelledby="codeTitle"><form method="dialog"><button class="dialog-close">Close</button></form><h2 id="codeTitle">Room code</h2><div id="largeCode"></div></dialog>
