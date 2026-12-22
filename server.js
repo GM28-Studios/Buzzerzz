@@ -43,15 +43,22 @@ function close(room) {
   room.version++;
 }
 
+function perkOptions(room, player) {
+  if (!player || !room.perkDrops.has(player.team) || !room.active) return [];
+  if (room.active.team === player.team) return ["floorTime", "secondChance"];
+  const waiting = room.queue.filter(entry => !entry.used);
+  const index = waiting.findIndex(entry => entry.team === player.team);
+  return index > 0 ? ["fastTrack"] : [];
+}
+
 function state(room, token) {
   const {code, mode, seconds, teams, phase, round, deadline, result, version} = room;
   const queue = room.queue.map(({name, team, attempt, used}) => ({name, team, attempt, used}));
   const active = room.active ? {name: room.active.name, attempt: room.active.attempt} : null;
   const me = room.players.get(token);
-  const floorTime = Boolean(me && room.floorTime.has(me.team));
-  const canUseFloorTime = floorTime && room.active?.team === me.team;
   return {now: Date.now(), state: {code, mode, seconds, teams, phase, round, deadline, result, version,
-    queue, active, answer: active?.attempt, me, floorTime, canUseFloorTime, floorTimeUsed: room.floorTimeUsed}};
+    queue, active, answer: active?.attempt, me, hasDrop: Boolean(me && room.perkDrops.has(me.team)),
+    perkOptions: perkOptions(room, me), perkNotice: room.perkNotice}};
 }
 
 async function readBody(req) {
@@ -96,26 +103,42 @@ function action(res, room, token, body) {
   } else if (type === "open" && round === room.round && room.phase === "closed") {
     room.round++;
     room.result = "";
-    room.floorTimeUsed = null;
+    room.perkNotice = "";
     room.queue = [];
     room.phase = "open";
     room.version++;
   } else if (type === "close" && round === room.round && room.phase !== "closed") {
     close(room);
   } else if ((type === "correct" || type === "wrong") && round === room.round && room.active?.attempt === answer && room.active) {
-    if (type === "wrong") startNext(room);
-    else {
+    if (type === "wrong" && room.active.secondChance) {
+      room.active.secondChance = false;
+      room.active.attempt = room.nextAttempt++;
+      room.deadline = Date.now() + 5000;
+      room.perkNotice = room.active.name + " has five seconds for a second try.";
+      room.version++;
+    } else if (type === "wrong") {
+      startNext(room);
+    } else {
       const team = room.active.team;
-      const earned = !room.floorTime.has(team);
-      room.floorTime.add(team);
-      room.result = room.active.name + (earned ? " answered correctly and earned a Floor Time drop!" : " answered correctly.");
+      const earned = !room.perkDrops.has(team);
+      room.perkDrops.add(team);
+      room.result = room.active.name + (earned ? " answered correctly and earned a perk drop!" : " answered correctly.");
       close(room);
     }
-  } else if (type === "floorTime" && player && round === room.round && room.active &&
-      room.active.attempt === answer && room.active.team === player.team && room.floorTime.has(player.team)) {
-    room.floorTime.delete(player.team);
-    room.deadline += 5000;
-    room.floorTimeUsed = room.active.attempt;
+  } else if (round === room.round && room.active?.attempt === answer && perkOptions(room, player).includes(type)) {
+    room.perkDrops.delete(player.team);
+    if (type === "floorTime") {
+      room.deadline += 5000;
+      room.perkNotice = player.name + " used Floor Time for five extra seconds.";
+    } else if (type === "secondChance") {
+      room.active.secondChance = true;
+      room.perkNotice = player.name + " armed Second Chance for this answer.";
+    } else {
+      const entry = room.queue.findIndex(item => !item.used && item.team === player.team);
+      const [moved] = room.queue.splice(entry, 1);
+      room.queue.splice(room.queue.findIndex(item => !item.used), 0, moved);
+      room.perkNotice = player.name + " used Fast Track to move to the front of the waiting queue.";
+    }
     room.version++;
   } else if (type === "buzz" && player && round === room.round && room.phase !== "closed" &&
       !room.queue.some(entry => entry.team === player.team)) {
@@ -147,7 +170,7 @@ const server = http.createServer(async (req, res) => {
       } while (rooms.has(code));
       const host = randomBytes(24).toString("hex");
       const room = {...config, code, host, players: new Map(), nextIndividual: 0, nextAttempt: 1,
-        floorTime: new Set(), floorTimeUsed: null, round: 0, version: 0, phase: "closed", queue: [], active: null, deadline: 0, result: "", lastSeen: Date.now()};
+        perkDrops: new Set(), perkNotice: "", round: 0, version: 0, phase: "closed", queue: [], active: null, deadline: 0, result: "", lastSeen: Date.now()};
       rooms.set(code, room);
       return send(res, 201, {...state(room, host), token: host});
     }
