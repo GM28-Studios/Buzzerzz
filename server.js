@@ -104,6 +104,20 @@ const questions = [
     "points": 300
   },
   {
+    "id": "2-8",
+    "category": "Paths through Congress",
+    "prompt": "What is a filibuster in the Senate, and what procedure can limit debate?",
+    "answer": "A filibuster is an effort to delay or block action through extended debate or other procedures. Cloture can limit debate; for most legislation it requires three-fifths of senators duly chosen and sworn.",
+    "points": 300
+  },
+  {
+    "id": "2-9",
+    "category": "Paths through Congress",
+    "prompt": "After debate and amendments, what vote normally allows a bill to pass one chamber when a quorum is present?",
+    "answer": "A simple majority of members voting, unless a special rule or constitutional requirement calls for a different threshold.",
+    "points": 100
+  },
+  {
     "id": "3-1",
     "category": "How bills end",
     "prompt": "Both chambers pass the same bill and the President signs it. What is the outcome?",
@@ -151,6 +165,34 @@ const questions = [
     "prompt": "The House passes a bill. The Senate votes against it and both chambers never agree on a version. Is it sent to the President?",
     "answer": "No. Both chambers must agree to identical text before presentment.",
     "points": 300
+  },
+  {
+    "id": "3-8",
+    "category": "How bills end",
+    "prompt": "Congress passes a bill and the President signs it. Does the Supreme Court have to approve the bill before it becomes law?",
+    "answer": "No. Courts do not approve bills as part of enactment. In a proper case, a court can later consider whether an enacted law violates the Constitution.",
+    "points": 100
+  },
+  {
+    "id": "3-9",
+    "category": "How bills end",
+    "prompt": "A federal law is challenged in court because it may violate the Constitution. What power allows the court to decide whether the law is constitutional?",
+    "answer": "Judicial review. Federal courts can determine whether a law is consistent with the Constitution when deciding a case.",
+    "points": 200
+  },
+  {
+    "id": "3-10",
+    "category": "How bills end",
+    "prompt": "A court finds a provision of an enacted law unconstitutional. How could Congress respond using the lawmaking process?",
+    "answer": "Congress could introduce a revised bill that addresses the constitutional problem, pass the same text in both chambers, and send it to the President. It cannot simply override a constitutional court ruling with an ordinary vote.",
+    "points": 300
+  },
+  {
+    "id": "3-11",
+    "category": "How bills end",
+    "prompt": "After Congress enacts a law requiring new school safety standards, who carries it out under the terms of the law?",
+    "answer": "The executive branch, typically the agency assigned by the law. Courts may resolve disputes about the law; Congress can amend it through further legislation.",
+    "points": 200
   },
   {
     "id": "4-1",
@@ -202,6 +244,20 @@ const questions = [
     "points": 300
   },
   {
+    "id": "4-8",
+    "category": "Committees and chamber leaders",
+    "prompt": "What is a markup, and who conducts it?",
+    "answer": "A committee or subcommittee considers, debates, and may amend the text of a bill before deciding whether to advance it.",
+    "points": 200
+  },
+  {
+    "id": "4-9",
+    "category": "Committees and chamber leaders",
+    "prompt": "What type of permanent congressional committee typically studies bills on particular subjects, such as agriculture or transportation?",
+    "answer": "A standing committee.",
+    "points": 100
+  },
+  {
     "id": "5-1",
     "category": "Parts of a bill",
     "prompt": "What do the number and prefix H.R. 101 tell you?",
@@ -249,20 +305,6 @@ const questions = [
     "prompt": "One section directs an agency to create a program and another authorizes Congress to appropriate $5 million. Has the bill necessarily provided the money?",
     "answer": "No. An authorization permits an appropriation. Actual funding generally requires an appropriation.",
     "points": 300
-  },
-  {
-    "id": "2-8",
-    "category": "Paths through Congress",
-    "prompt": "What is a filibuster in the Senate, and what procedure can limit debate?",
-    "answer": "A filibuster is an effort to delay or block action through extended debate or other procedures. Cloture can limit debate; for most legislation it requires three-fifths of senators duly chosen and sworn.",
-    "points": 300
-  },
-  {
-    "id": "4-8",
-    "category": "Committees and chamber leaders",
-    "prompt": "What is a markup, and who conducts it?",
-    "answer": "A committee or subcommittee considers, debates, and may amend the text of a bill before deciding whether to advance it.",
-    "points": 200
   }
 ];
 const TARGET=1500, TEAM_SIZE=4;
